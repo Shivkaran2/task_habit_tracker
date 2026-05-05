@@ -1,0 +1,11 @@
+{
+  "name": "smart-task-habit-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "cd mobile-app && npx expo start",
+    "android": "cd mobile-app && npx expo start --android",
+    "ios": "cd mobile-app && npx expo start --ios",
+    "web": "cd mobile-app && npx expo start --web"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Smart Task Habit Tracker",
+    "slug": "smart-task-habit-tracker",
+    "version": "1.0.0",
+    "sdkVersion": "54.0.0",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "scheme": "smarttracker",
+    "extra": {
+      "backendUrl": "http://10.0.2.2:4000"
+    },
+    "android": {
+      "package": "com.anonymous.smarttaskhabittracker"
+    },
+    "ios": {
+      "bundleIdentifier": "com.anonymous.smarttaskhabittracker"
+    }
+  }
+}
