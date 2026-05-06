@@ -6,15 +6,19 @@ import { useAuthContext } from '../hooks/AuthContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Signup'>;
 
-const SignupScreen = ({ navigation }: Props): JSX.Element => {
+const SignupScreen = ({ navigation }: Props): React.JSX.Element => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { signup, loading, error } = useAuthContext();
 
   const handleSignup = async () => {
-    await signup(name, email, password);
-    navigation.navigate('VerifyNotice');
+    try {
+      await signup(name, email, password);
+      navigation.navigate('VerifyNotice');
+    } catch {
+      // Error is handled by AuthContext and rendered in UI.
+    }
   };
 
   return (

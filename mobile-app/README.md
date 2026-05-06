@@ -18,11 +18,11 @@
 - `src/navigation` - React Navigation stack
 - `src/screens` - auth and dashboard screens
 - `src/hooks` - data fetching and synchronization hooks
-- `src/storage` - MMKV local persistence and offline queue
+- `src/storage` - AsyncStorage-powered local persistence and offline queue
 
 ## Offline Sync
 
-- Actions are queued using MMKV
+- Actions are queued using AsyncStorage-backed persistent storage
 - Network reconnect triggers sequential sync
 - Optimistic updates happen locally while offline
 - Failed actions are retried until success

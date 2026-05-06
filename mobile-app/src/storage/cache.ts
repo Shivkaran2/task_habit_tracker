@@ -8,7 +8,7 @@ export interface LocalAuthState {
 const AUTH_KEY = 'authState';
 
 export const loadAuthState = async (): Promise<LocalAuthState> => {
-  return getItem<LocalAuthState>(AUTH_KEY, {});
+  return (await getItem<LocalAuthState>(AUTH_KEY)) ?? {};
 };
 
 export const saveAuthState = async (state: LocalAuthState): Promise<void> => {

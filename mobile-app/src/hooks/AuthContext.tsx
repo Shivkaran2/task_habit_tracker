@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import axios from 'axios';
 import { loadAuthState, saveAuthState, clearAuthState } from '../storage/cache';
 import { AuthState } from '../types/auth';
 import { loginRequest, signupRequest, verifyEmailRequest } from '../api/auth.api';
@@ -15,6 +16,16 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+const getApiErrorMessage = (fallback: string, err: unknown): string => {
+  if (axios.isAxiosError(err)) {
+    const message = err.response?.data?.message;
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+  }
+  return fallback;
+};
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.Element => {
   const [auth, setAuth] = useState<AuthState>({});
@@ -55,7 +66,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.E
       setAuth(state);
       await saveAuthState(state);
     } catch (err) {
-      setError('Unable to login. Check credentials and verification status.');
+      setError(getApiErrorMessage('Unable to login. Check credentials and verification status.', err));
       throw err;
     } finally {
       setLoading(false);
@@ -68,7 +79,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.E
     try {
       await signupRequest({ name, email, password });
     } catch (err) {
-      setError('Unable to sign up. Try again with a different email.');
+      setError(getApiErrorMessage('Unable to sign up. Try again with a different email.', err));
       throw err;
     } finally {
       setLoading(false);

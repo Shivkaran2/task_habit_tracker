@@ -12,7 +12,7 @@ export interface QueueAction {
 const QUEUE_KEY = 'offlineActionQueue';
 
 export const loadQueue = async (): Promise<QueueAction[]> => {
-  return getItem<QueueAction[]>(QUEUE_KEY, []);
+  return (await getItem<QueueAction[]>(QUEUE_KEY)) ?? [];
 };
 
 export const saveQueue = async (actions: QueueAction[]): Promise<void> => {
