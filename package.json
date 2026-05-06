@@ -7,5 +7,8 @@
     "android": "cd mobile-app && npx expo start --android",
     "ios": "cd mobile-app && npx expo start --ios",
     "web": "cd mobile-app && npx expo start --web"
+  },
+  "dependencies": {
+    "@react-native-community/datetimepicker": "^9.1.0"
   }
 }

@@ -66,7 +66,7 @@ Backend:
 
 Mobile:
 - `useQuery` and `useMutation` for data fetching and mutations
-- MMKV for local caching and offline queue storage
+- AsyncStorage for local caching and offline queue storage
 - NetInfo for network detection and sync
 - optimistic UI updates with rollback on failure
 
@@ -76,7 +76,7 @@ Mobile:
 - Optimistic updates update the UI immediately
 - When connection is restored, queued actions are processed sequentially
 - Authentication failure clears local session and logs out
-- Queue items persist across app restarts using MMKV
+- Queue items persist across app restarts using AsyncStorage
 
 ## Notes
 
