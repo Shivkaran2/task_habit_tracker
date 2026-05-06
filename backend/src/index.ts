@@ -1,5 +1,10 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import path from 'path';
+
+dotenv.config({
+  path: path.resolve(process.cwd(), '.env'),
+  override: true,
+});
 
 import { connectDatabase } from './config/db';
 import app from './app';
@@ -8,8 +13,10 @@ import { env } from './config/env';
 const start = async (): Promise<void> => {
   await connectDatabase();
 
+  // eslint-disable-next-line no-console
+  console.log('SMTP_HOST =', process.env.SMTP_HOST);
+
   app.listen(env.PORT, () => {
-    // eslint-disable-next-line no-console
     console.log(`Backend listening on http://localhost:${env.PORT}`);
   });
 };
