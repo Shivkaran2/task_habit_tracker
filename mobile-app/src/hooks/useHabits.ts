@@ -1,9 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchHabits, createHabitRequest, completeHabitRequest, deleteHabitRequest } from '../api/habit.api';
+import { fetchHabits, createHabitRequest, updateHabitRequest, completeHabitRequest, deleteHabitRequest } from '../api/habit.api';
 import { Habit } from '../types/habit';
 import { addQueueAction } from '../storage/queue';
 
 const generateId = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isSameDay = (dateA: Date, dateB: Date): boolean => dateA.toDateString() === dateB.toDateString();
+
+const isConsecutiveDay = (previousDate: Date, currentDate: Date): boolean => {
+  const previousStart = new Date(previousDate.getFullYear(), previousDate.getMonth(), previousDate.getDate()).getTime();
+  const currentStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate()).getTime();
+  return currentStart - previousStart === DAY_MS;
+};
 
 export const useHabits = () => {
   const queryClient = useQueryClient();
@@ -47,21 +56,56 @@ export const useHabits = () => {
     }
   });
 
+  const updateHabit = useMutation({
+    mutationFn: ({ id, updates }: { id: string; updates: Partial<Habit> }) => updateHabitRequest(id, updates),
+    onMutate: async ({ id, updates }) => {
+      await queryClient.cancelQueries({ queryKey: ['habits'] });
+      const previous = queryClient.getQueryData<Habit[]>(['habits']);
+      queryClient.setQueryData(['habits'], (old: Habit[] | undefined) =>
+        (old ?? []).map((habit) => (habit._id === id ? { ...habit, ...updates } : habit))
+      );
+      addQueueAction({ id: `${id}_update`, type: 'UPDATE_HABIT', payload: { id, updates }, timestamp: Date.now() });
+      return { previous };
+    },
+    onError: (err, variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['habits'], context.previous);
+      }
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['habits'] });
+    }
+  });
+
   const completeHabit = useMutation({
     mutationFn: completeHabitRequest,
     onMutate: async (habitId: string) => {
       await queryClient.cancelQueries({ queryKey: ['habits'] });
       const previous = queryClient.getQueryData<Habit[]>(['habits']);
+      const now = new Date();
       queryClient.setQueryData(['habits'], (old: Habit[] | undefined) =>
         (old ?? []).map((habit) =>
-          habit._id === habitId
-            ? {
-                ...habit,
-                streakCount: habit.streakCount + 1,
-                lastCompletedDate: new Date().toISOString(),
-                datesCompleted: [...habit.datesCompleted, new Date().toISOString()]
-              }
-            : habit
+          {
+            if (habit._id !== habitId) {
+              return habit;
+            }
+
+            const lastCompleted = habit.lastCompletedDate ? new Date(habit.lastCompletedDate) : null;
+
+            // Keep optimistic behavior aligned with backend: no duplicate completion on the same day.
+            if (lastCompleted && isSameDay(lastCompleted, now)) {
+              return habit;
+            }
+
+            const nextStreak = lastCompleted && isConsecutiveDay(lastCompleted, now) ? habit.streakCount + 1 : 1;
+
+            return {
+              ...habit,
+              streakCount: nextStreak,
+              lastCompletedDate: now.toISOString(),
+              datesCompleted: [...habit.datesCompleted, now.toISOString()]
+            };
+          }
         )
       );
       addQueueAction({
@@ -106,5 +150,5 @@ export const useHabits = () => {
     }
   });
 
-  return { ...query, createHabit, completeHabit, deleteHabit };
+  return { ...query, createHabit, updateHabit, completeHabit, deleteHabit };
 };

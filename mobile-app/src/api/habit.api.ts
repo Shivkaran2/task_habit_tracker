@@ -11,6 +11,11 @@ export const createHabitRequest = async (payload: Partial<Habit>): Promise<Habit
   return response.data.habit;
 };
 
+export const updateHabitRequest = async (id: string, payload: Partial<Habit>): Promise<Habit> => {
+  const response = await api.put(`/habits/${id}`, payload);
+  return response.data.habit;
+};
+
 export const completeHabitRequest = async (id: string): Promise<Habit> => {
   const response = await api.put(`/habits/${id}/complete`);
   return response.data.habit;

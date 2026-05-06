@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import NetInfo from '@react-native-community/netinfo';
-import { loadQueue, removeQueueAction } from '../storage/queue';
+import { loadQueue, removeQueueAction, rewriteQueuedEntityId } from '../storage/queue';
 import { createTaskRequest, updateTaskRequest, deleteTaskRequest } from '../api/task.api';
-import { createHabitRequest, completeHabitRequest, deleteHabitRequest } from '../api/habit.api';
+import { createHabitRequest, updateHabitRequest, completeHabitRequest, deleteHabitRequest } from '../api/habit.api';
 import { isAuthError } from '../api/api';
 import { clearAuthState } from '../storage/cache';
 import { QueueAction } from '../storage/queue';
@@ -17,6 +17,8 @@ const executeAction = async (action: QueueAction) => {
       return deleteTaskRequest(action.payload.id);
     case 'CREATE_HABIT':
       return createHabitRequest(action.payload);
+    case 'UPDATE_HABIT':
+      return updateHabitRequest(action.payload.id, action.payload.updates);
     case 'COMPLETE_HABIT':
       return completeHabitRequest(action.payload.id);
     case 'DELETE_HABIT':
@@ -48,7 +50,36 @@ export const useNetworkSync = (onLogout: () => Promise<void>) => {
         
         for (const action of sortedQueue) {
           try {
-            await executeAction(action);
+            const result = await executeAction(action);
+
+            // If a CREATE succeeded, rewrite subsequent queued actions that still reference the temporary ID.
+            if (action.type === 'CREATE_TASK' && result && typeof result === 'object') {
+              const tempId = action.payload?._id ?? action.id;
+              const realId = (result as { _id?: string })._id;
+              if (typeof tempId === 'string' && typeof realId === 'string' && tempId !== realId) {
+                await rewriteQueuedEntityId(tempId, realId);
+                // Also update the in-memory sorted queue so the current sync run uses the new id.
+                sortedQueue.forEach((a) => {
+                  if (a.payload?.id === tempId) a.payload.id = realId;
+                  if (a.id === tempId) a.id = realId;
+                  if (a.id?.startsWith?.(`${tempId}_`)) a.id = `${realId}_${a.id.slice(tempId.length + 1)}`;
+                });
+              }
+            }
+
+            if (action.type === 'CREATE_HABIT' && result && typeof result === 'object') {
+              const tempId = action.payload?._id ?? action.id;
+              const realId = (result as { _id?: string })._id;
+              if (typeof tempId === 'string' && typeof realId === 'string' && tempId !== realId) {
+                await rewriteQueuedEntityId(tempId, realId);
+                sortedQueue.forEach((a) => {
+                  if (a.payload?.id === tempId) a.payload.id = realId;
+                  if (a.id === tempId) a.id = realId;
+                  if (a.id?.startsWith?.(`${tempId}_`)) a.id = `${realId}_${a.id.slice(tempId.length + 1)}`;
+                });
+              }
+            }
+
             await removeQueueAction(action.id);
           } catch (error) {
             if (isAuthError(error)) {
