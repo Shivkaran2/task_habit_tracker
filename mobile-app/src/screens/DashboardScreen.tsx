@@ -44,6 +44,24 @@ const getStartOfToday = (): Date => {
 };
 
 const PAGE_SIZE = 5;
+const hasNonEmptyText = (value: string): boolean => value.trim().length > 0;
+
+interface PrimaryActionButtonProps {
+  title: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+const PrimaryActionButton = ({ title, onPress, disabled = false }: PrimaryActionButtonProps): React.JSX.Element => (
+  <TouchableOpacity
+    onPress={onPress}
+    disabled={disabled}
+    style={[styles.primaryActionBtn, disabled ? styles.primaryActionBtnDisabled : styles.primaryActionBtnEnabled]}
+    activeOpacity={0.85}
+  >
+    <Text style={styles.primaryActionBtnText}>{title}</Text>
+  </TouchableOpacity>
+);
 
 const DashboardScreen = (): React.JSX.Element => {
   const { logout } = useAuthContext();
@@ -64,6 +82,10 @@ const DashboardScreen = (): React.JSX.Element => {
   const [dueDatePickerTarget, setDueDatePickerTarget] = useState<'create' | 'edit' | null>(null);
   const [visibleTaskCount, setVisibleTaskCount] = useState(PAGE_SIZE);
   const [visibleHabitCount, setVisibleHabitCount] = useState(PAGE_SIZE);
+  const isTaskTitleValid = hasNonEmptyText(taskTitle);
+  const isHabitTitleValid = hasNonEmptyText(habitTitle);
+  const isEditTaskTitleValid = hasNonEmptyText(editTaskTitle);
+  const isEditHabitTitleValid = hasNonEmptyText(editHabitTitle);
 
   const allTasks = useMemo(() => tasks ?? [], [tasks]);
   const allHabits = useMemo(() => habits ?? [], [habits]);
@@ -194,7 +216,7 @@ const DashboardScreen = (): React.JSX.Element => {
         <Text style={styles.sectionTitle}>Today's Tasks</Text>
         <View style={styles.formRow}>
           <TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="New task title" style={styles.input} />
-          <Button title="Add" onPress={handleCreateTask} disabled={!taskTitle.trim()} />
+          <PrimaryActionButton title="Add" onPress={handleCreateTask} disabled={!isTaskTitleValid} />
         </View>
         <TouchableOpacity style={styles.datePickerButton} onPress={() => setDueDatePickerTarget('create')}>
           <Text style={styles.datePickerText}>
@@ -236,7 +258,7 @@ const DashboardScreen = (): React.JSX.Element => {
         <Text style={styles.sectionTitle}>Habits & Streaks</Text>
         <View style={styles.formRow}>
           <TextInput value={habitTitle} onChangeText={setHabitTitle} placeholder="New habit title" style={styles.input} />
-          <Button title="Add" onPress={handleCreateHabit} disabled={!habitTitle.trim()} />
+          <PrimaryActionButton title="Add" onPress={handleCreateHabit} disabled={!isHabitTitleValid} />
         </View>
         {habitsLoading ? <Text>Loading habits...</Text> : null}
         {visibleHabits.map((habit) => (
@@ -293,7 +315,7 @@ const DashboardScreen = (): React.JSX.Element => {
             ) : null}
             <View style={styles.modalActions}>
               <Button title="Cancel" onPress={() => setEditingTask(null)} />
-              <Button title="Save" onPress={saveTaskEdits} disabled={!editTaskTitle.trim()} />
+              <PrimaryActionButton title="Save" onPress={saveTaskEdits} disabled={!isEditTaskTitleValid} />
             </View>
           </View>
         </View>
@@ -307,7 +329,7 @@ const DashboardScreen = (): React.JSX.Element => {
             <TextInput value={editHabitTitle} onChangeText={setEditHabitTitle} placeholder="Title" style={styles.input} />
             <View style={styles.modalActions}>
               <Button title="Cancel" onPress={() => setEditingHabit(null)} />
-              <Button title="Save" onPress={saveHabitEdits} disabled={!editHabitTitle.trim()} />
+              <PrimaryActionButton title="Save" onPress={saveHabitEdits} disabled={!isEditHabitTitleValid} />
             </View>
           </View>
         </View>
@@ -355,7 +377,27 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: '#fff', borderRadius: 12, padding: 16 },
   modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
   modalActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  error: { color: '#d32f2f', marginBottom: 10 }
+  error: { color: '#d32f2f', marginBottom: 10 },
+  primaryActionBtn: {
+    minWidth: 70,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  primaryActionBtnEnabled: {
+    backgroundColor: '#2563eb',
+    opacity: 1
+  },
+  primaryActionBtnDisabled: {
+    backgroundColor: '#9ca3af',
+    opacity: 0.7
+  },
+  primaryActionBtnText: {
+    color: '#fff',
+    fontWeight: '600'
+  }
 });
 
 export default DashboardScreen;
