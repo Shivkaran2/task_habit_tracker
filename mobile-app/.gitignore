@@ -3,3 +3,12 @@ node_modules
 .expo-shared
 npm-debug.log*
 yarn-error.log*
+dist
+web-build
+.DS_Store
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+coverage
