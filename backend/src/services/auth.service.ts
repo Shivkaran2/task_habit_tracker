@@ -37,19 +37,6 @@ export const registerUser = async (name: string, email: string, password: string
     // eslint-disable-next-line no-console
     console.log('[AUTH] [SIGNUP] Verification token generated');
 
-    // eslint-disable-next-line no-console
-    console.log('[DB] [SIGNUP] Creating user document');
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      verificationToken,
-      verificationTokenExpires,
-      isVerified: false
-    });
-    // eslint-disable-next-line no-console
-    console.log(`[DB] [SIGNUP] User document saved with id=${user.id}`);
-
     try {
       // eslint-disable-next-line no-console
       console.log(`[MAIL] [SIGNUP] Sending verification email to ${email}`);
@@ -61,6 +48,19 @@ export const registerUser = async (name: string, email: string, password: string
       console.error(`[MAIL] [SIGNUP ERROR] Failed to send verification email to ${email}`, mailError);
       throw new Error('Failed to send verification email');
     }
+
+    // eslint-disable-next-line no-console
+    console.log('[DB] [SIGNUP] Creating user document after email send success');
+    const user = await User.create({
+      name,
+      email,
+      password: hashedPassword,
+      verificationToken,
+      verificationTokenExpires,
+      isVerified: false
+    });
+    // eslint-disable-next-line no-console
+    console.log(`[DB] [SIGNUP] User document saved with id=${user.id}`);
 
     // eslint-disable-next-line no-console
     console.log(`[AUTH] [SIGNUP] Completed successfully for email=${email}`);

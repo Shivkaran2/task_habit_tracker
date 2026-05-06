@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { createHabit, deleteHabit, listHabits, completeHabit } from '../services/habit.service';
+import { createHabit, deleteHabit, listHabits, completeHabit, updateHabit } from '../services/habit.service';
 
 export const getHabits = async (req: Request, res: Response): Promise<void> => {
   const userId = req.userId;
@@ -10,8 +10,31 @@ export const getHabits = async (req: Request, res: Response): Promise<void> => {
 export const addHabit = async (req: Request, res: Response): Promise<void> => {
   const userId = req.userId;
   const { title } = req.body;
-  const habit = await createHabit(userId, title);
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    res.status(400).json({ message: 'Title is required' });
+    return;
+  }
+  const habit = await createHabit(userId, title.trim());
   res.status(201).json({ habit });
+};
+
+export const editHabit = async (req: Request, res: Response): Promise<void> => {
+  const userId = req.userId;
+  const habitId = req.params.id;
+  const { title } = req.body;
+
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    res.status(400).json({ message: 'Title is required' });
+    return;
+  }
+
+  const updated = await updateHabit(habitId, userId, title.trim());
+  if (!updated) {
+    res.status(404).json({ message: 'Habit not found' });
+    return;
+  }
+
+  res.json({ habit: updated });
 };
 
 export const completeHabitById = async (req: Request, res: Response): Promise<void> => {

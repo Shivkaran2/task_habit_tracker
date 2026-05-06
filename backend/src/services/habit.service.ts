@@ -12,6 +12,14 @@ export const createHabit = async (userId: string, title: string): Promise<IHabit
   return Habit.create({ userId: new Types.ObjectId(userId), title });
 };
 
+export const updateHabit = async (habitId: string, userId: string, title: string): Promise<IHabit | null> => {
+  return Habit.findOneAndUpdate(
+    { _id: habitId, userId: new Types.ObjectId(userId) },
+    { title },
+    { new: true }
+  );
+};
+
 export const completeHabit = async (habitId: string, userId: string): Promise<IHabit | null> => {
   const habit = await Habit.findOne({ _id: habitId, userId: new Types.ObjectId(userId) });
   if (!habit) return null;
