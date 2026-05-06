@@ -14,6 +14,7 @@ export interface QueueAction {
   type: QueueActionType;
   payload: Record<string, any>;
   timestamp: number;
+  retryCount?: number;
 }
 
 const QUEUE_KEY = 'offlineActionQueue';
@@ -74,6 +75,18 @@ export const addQueueAction = async (action: QueueAction): Promise<void> => {
 export const removeQueueAction = async (actionId: string): Promise<void> => {
   const queue = await loadQueue();
   await saveQueue(queue.filter((action) => action.id !== actionId));
+};
+
+export const incrementRetryCount = async (actionId: string): Promise<number> => {
+  const queue = await loadQueue();
+  let nextCount = 0;
+  const updated = queue.map((action) => {
+    if (action.id !== actionId) return action;
+    nextCount = (action.retryCount ?? 0) + 1;
+    return { ...action, retryCount: nextCount };
+  });
+  await saveQueue(updated);
+  return nextCount;
 };
 
 export const clearQueue = async (): Promise<void> => {

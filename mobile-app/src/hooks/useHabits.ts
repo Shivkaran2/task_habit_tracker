@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchHabits, createHabitRequest, updateHabitRequest, completeHabitRequest, deleteHabitRequest } from '../api/habit.api';
 import { Habit } from '../types/habit';
 import { addQueueAction } from '../storage/queue';
+import { useAuthContext } from './AuthContext';
 
 const generateId = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,10 +17,12 @@ const isConsecutiveDay = (previousDate: Date, currentDate: Date): boolean => {
 
 export const useHabits = () => {
   const queryClient = useQueryClient();
+  const { auth, isInitialized } = useAuthContext();
 
   const query = useQuery<Habit[]>({
     queryKey: ['habits'],
     queryFn: fetchHabits,
+    enabled: isInitialized && Boolean(auth.token),
     staleTime: 1000 * 60,
     refetchOnReconnect: true,
     retry: 2

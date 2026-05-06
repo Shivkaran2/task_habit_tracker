@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
 import { loadAuthState, saveAuthState, clearAuthState } from '../storage/cache';
 import { AuthState } from '../types/auth';
 import { loginRequest, signupRequest, verifyEmailRequest } from '../api/auth.api';
@@ -28,6 +29,7 @@ const getApiErrorMessage = (fallback: string, err: unknown): string => {
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.Element => {
+  const queryClient = useQueryClient();
   const [auth, setAuth] = useState<AuthState>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.E
     setError(null);
     try {
       const data = await loginRequest({ email, password });
+      await queryClient.cancelQueries({ queryKey: ['tasks'] });
+      await queryClient.cancelQueries({ queryKey: ['habits'] });
+      queryClient.removeQueries({ queryKey: ['tasks'] });
+      queryClient.removeQueries({ queryKey: ['habits'] });
       const state = { token: data.token, email };
       setAuth(state);
       await saveAuthState(state);
@@ -100,6 +106,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }): JSX.E
   };
 
   const logout = async () => {
+    await queryClient.cancelQueries({ queryKey: ['tasks'] });
+    await queryClient.cancelQueries({ queryKey: ['habits'] });
+    queryClient.removeQueries({ queryKey: ['tasks'] });
+    queryClient.removeQueries({ queryKey: ['habits'] });
     await clearAuthState();
     setAuth({});
   };

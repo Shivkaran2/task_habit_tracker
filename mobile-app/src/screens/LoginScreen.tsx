@@ -12,8 +12,12 @@ const LoginScreen = ({ navigation }: Props): JSX.Element => {
   const { login, loading, error } = useAuthContext();
 
   const handleLogin = async () => {
-    await login(email, password);
-    navigation.replace('Dashboard');
+    try {
+      await login(email, password);
+      navigation.replace('Dashboard');
+    } catch {
+      // Error message is shown via AuthContext.
+    }
   };
 
   return (

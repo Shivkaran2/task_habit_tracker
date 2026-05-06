@@ -2,15 +2,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { fetchTasks, createTaskRequest, updateTaskRequest, deleteTaskRequest } from '../api/task.api';
 import { Task } from '../types/task';
 import { addQueueAction } from '../storage/queue';
+import { useAuthContext } from './AuthContext';
 
 const generateId = (): string => `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
 
 export const useTasks = () => {
   const queryClient = useQueryClient();
+  const { auth, isInitialized } = useAuthContext();
 
   const query = useQuery<Task[]>({
     queryKey: ['tasks'],
     queryFn: fetchTasks,
+    enabled: isInitialized && Boolean(auth.token),
     staleTime: 1000 * 60,
     refetchOnReconnect: true,
     retry: 2

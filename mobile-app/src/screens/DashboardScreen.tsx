@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, Button, ScrollView, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, TextInput, Button, ScrollView, StyleSheet, TouchableOpacity, Modal, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useAuthContext } from '../hooks/AuthContext';
 import { useTasks } from '../hooks/useTasks';
 import { useHabits } from '../hooks/useHabits';
@@ -23,11 +24,26 @@ const formatDateForInput = (iso?: string): string => {
 const parseDateInputToIso = (value: string): string | undefined => {
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  // Accept YYYY-MM-DD and convert to ISO at local midnight-ish.
+
+  // Accept both picker ISO values and manual YYYY-MM-DD input.
+  const direct = new Date(trimmed);
+  if (!Number.isNaN(direct.getTime())) {
+    return direct.toISOString();
+  }
+
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!ymd) return undefined;
   const d = new Date(`${trimmed}T00:00:00.000Z`);
   if (Number.isNaN(d.getTime())) return undefined;
   return d.toISOString();
 };
+
+const getStartOfToday = (): Date => {
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
+};
+
+const PAGE_SIZE = 5;
 
 const DashboardScreen = (): React.JSX.Element => {
   const { logout } = useAuthContext();
@@ -45,6 +61,42 @@ const DashboardScreen = (): React.JSX.Element => {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [editHabitTitle, setEditHabitTitle] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dueDatePickerTarget, setDueDatePickerTarget] = useState<'create' | 'edit' | null>(null);
+  const [visibleTaskCount, setVisibleTaskCount] = useState(PAGE_SIZE);
+  const [visibleHabitCount, setVisibleHabitCount] = useState(PAGE_SIZE);
+
+  const allTasks = useMemo(() => tasks ?? [], [tasks]);
+  const allHabits = useMemo(() => habits ?? [], [habits]);
+  const visibleTasks = useMemo(() => allTasks.slice(0, visibleTaskCount), [allTasks, visibleTaskCount]);
+  const visibleHabits = useMemo(() => allHabits.slice(0, visibleHabitCount), [allHabits, visibleHabitCount]);
+
+  const selectedCreateDate = taskDueDate ? new Date(taskDueDate) : getStartOfToday();
+  const selectedEditDate = editTaskDueDate ? new Date(editTaskDueDate) : getStartOfToday();
+
+  const handlePickDate = (event: { type: string }, selectedDate?: Date) => {
+    if (event.type === 'dismissed' || !selectedDate) {
+      setDueDatePickerTarget(null);
+      return;
+    }
+
+    const selectedStart = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+    const today = getStartOfToday();
+    if (selectedStart < today) {
+      setActionError('Past due dates are not allowed. Please select today or a future date.');
+      setDueDatePickerTarget(null);
+      return;
+    }
+
+    const isoDate = selectedStart.toISOString();
+    if (dueDatePickerTarget === 'create') {
+      setTaskDueDate(isoDate);
+    } else if (dueDatePickerTarget === 'edit') {
+      setEditTaskDueDate(isoDate);
+    }
+    if (Platform.OS !== 'ios') {
+      setDueDatePickerTarget(null);
+    }
+  };
 
   const handleCreateTask = async () => {
     setActionError(null);
@@ -144,15 +196,18 @@ const DashboardScreen = (): React.JSX.Element => {
           <TextInput value={taskTitle} onChangeText={setTaskTitle} placeholder="New task title" style={styles.input} />
           <Button title="Add" onPress={handleCreateTask} disabled={!taskTitle.trim()} />
         </View>
-        <TextInput
-          value={taskDueDate}
-          onChangeText={setTaskDueDate}
-          placeholder="Due date (YYYY-MM-DD) optional"
-          style={styles.input}
-          autoCapitalize="none"
-        />
+        <TouchableOpacity style={styles.datePickerButton} onPress={() => setDueDatePickerTarget('create')}>
+          <Text style={styles.datePickerText}>
+            {taskDueDate ? `Due date: ${formatDateForInput(taskDueDate)}` : 'Select due date (optional)'}
+          </Text>
+        </TouchableOpacity>
+        {taskDueDate ? (
+          <View style={styles.clearDateButton}>
+            <Button title="Clear due date" onPress={() => setTaskDueDate('')} />
+          </View>
+        ) : null}
         {tasksLoading ? <Text>Loading tasks...</Text> : null}
-        {(tasks ?? []).map((task) => (
+        {visibleTasks.map((task) => (
           <View key={task._id} style={styles.itemRow}>
             <View style={{ flex: 1 }}>
               <TouchableOpacity onPress={() => toggleComplete(task)}>
@@ -161,10 +216,21 @@ const DashboardScreen = (): React.JSX.Element => {
               <Text style={styles.meta}>Status: {task.isCompleted ? 'Completed' : 'Pending'}</Text>
               {task.dueDate ? <Text style={styles.meta}>Due: {formatDateForInput(task.dueDate)}</Text> : null}
             </View>
-            <Button title="Edit" onPress={() => openEditTask(task)} />
-            <Button title="Delete" onPress={() => removeTask.mutate(task._id)} />
+            <View style={styles.actionsGroup}>
+              <View style={styles.actionBtnWrap}>
+                <Button title="Edit" onPress={() => openEditTask(task)} />
+              </View>
+              <View style={styles.actionBtnWrap}>
+                <Button title="Delete" onPress={() => removeTask.mutate(task._id)} />
+              </View>
+            </View>
           </View>
         ))}
+        {visibleTaskCount < allTasks.length ? (
+          <View style={styles.showMoreWrap}>
+            <Button title="Show More Tasks" onPress={() => setVisibleTaskCount((prev) => prev + PAGE_SIZE)} />
+          </View>
+        ) : null}
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Habits & Streaks</Text>
@@ -173,21 +239,34 @@ const DashboardScreen = (): React.JSX.Element => {
           <Button title="Add" onPress={handleCreateHabit} disabled={!habitTitle.trim()} />
         </View>
         {habitsLoading ? <Text>Loading habits...</Text> : null}
-        {(habits ?? []).map((habit) => (
+        {visibleHabits.map((habit) => (
           <View key={habit._id} style={styles.itemRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>{habit.title}</Text>
               <Text style={styles.meta}>Streak: {habit.streakCount}</Text>
             </View>
-            <Button
-              title={isSameDay(habit.lastCompletedDate, new Date().toISOString()) ? 'Done today' : 'Done'}
-              onPress={() => completeHabit.mutate(habit._id)}
-              disabled={isSameDay(habit.lastCompletedDate, new Date().toISOString())}
-            />
-            <Button title="Edit" onPress={() => openEditHabit(habit)} />
-            <Button title="Delete" onPress={() => deleteHabit.mutate(habit._id)} />
+            <View style={styles.actionsGroup}>
+              <View style={styles.actionBtnWrap}>
+                <Button
+                  title={isSameDay(habit.lastCompletedDate, new Date().toISOString()) ? 'Done today' : 'Done'}
+                  onPress={() => completeHabit.mutate(habit._id)}
+                  disabled={isSameDay(habit.lastCompletedDate, new Date().toISOString())}
+                />
+              </View>
+              <View style={styles.actionBtnWrap}>
+                <Button title="Edit" onPress={() => openEditHabit(habit)} />
+              </View>
+              <View style={styles.actionBtnWrap}>
+                <Button title="Delete" onPress={() => deleteHabit.mutate(habit._id)} />
+              </View>
+            </View>
           </View>
         ))}
+        {visibleHabitCount < allHabits.length ? (
+          <View style={styles.showMoreWrap}>
+            <Button title="Show More Habits" onPress={() => setVisibleHabitCount((prev) => prev + PAGE_SIZE)} />
+          </View>
+        ) : null}
       </View>
 
       {/* Task edit modal */}
@@ -202,13 +281,16 @@ const DashboardScreen = (): React.JSX.Element => {
               placeholder="Description (optional)"
               style={styles.input}
             />
-            <TextInput
-              value={editTaskDueDate}
-              onChangeText={setEditTaskDueDate}
-              placeholder="Due date (YYYY-MM-DD) optional"
-              style={styles.input}
-              autoCapitalize="none"
-            />
+            <TouchableOpacity style={styles.datePickerButton} onPress={() => setDueDatePickerTarget('edit')}>
+              <Text style={styles.datePickerText}>
+                {editTaskDueDate ? `Due date: ${formatDateForInput(editTaskDueDate)}` : 'Select due date (optional)'}
+              </Text>
+            </TouchableOpacity>
+            {editTaskDueDate ? (
+              <View style={styles.clearDateButton}>
+                <Button title="Clear due date" onPress={() => setEditTaskDueDate('')} />
+              </View>
+            ) : null}
             <View style={styles.modalActions}>
               <Button title="Cancel" onPress={() => setEditingTask(null)} />
               <Button title="Save" onPress={saveTaskEdits} disabled={!editTaskTitle.trim()} />
@@ -230,6 +312,16 @@ const DashboardScreen = (): React.JSX.Element => {
           </View>
         </View>
       </Modal>
+
+      {dueDatePickerTarget ? (
+        <DateTimePicker
+          value={dueDatePickerTarget === 'create' ? selectedCreateDate : selectedEditDate}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'inline' : 'default'}
+          minimumDate={getStartOfToday()}
+          onChange={handlePickDate}
+        />
+      ) : null}
     </ScrollView>
   );
 };
@@ -244,6 +336,18 @@ const styles = StyleSheet.create({
   formRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   input: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginRight: 8 },
   itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderColor: '#eee' },
+  actionsGroup: { marginLeft: 10 },
+  actionBtnWrap: { marginBottom: 8 },
+  showMoreWrap: { marginTop: 10 },
+  datePickerButton: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8
+  },
+  datePickerText: { color: '#333' },
+  clearDateButton: { alignSelf: 'flex-start', marginBottom: 8 },
   itemTitle: { fontSize: 16, fontWeight: '500' },
   completed: { textDecorationLine: 'line-through', color: '#6b7280' },
   meta: { color: '#666', marginTop: 4 },
